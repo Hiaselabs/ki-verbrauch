@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KI-Verbrauch</title>
+<meta name="claude:search" content="Rechner für den geschätzten Strom-, Wasser- und CO₂-Verbrauch eines Claude-Abos. Man stellt Auslastung in Prozent, Monate, Abo und Strompreis ein und sieht gefüllte 1.000-Liter-Wassertanks und die Kosten zu Industriepreisen. Türkise Seite mit Tank-Zeichnung. Auch: KI-Wasserrechner, Stromrechner, Token-Footprint.">
+<meta name="description" content="Wie viel Strom, Wasser und CO₂ steckt in einem Claude-Abo? Interaktiver Rechner mit Industriepreisen.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--pool:light-dark(#8edbe0,#07343d);--bg:light-dark(#ffffff,#04191e);--ink:light-dark(#05262d,#e2f6f7);--soft:light-dark(#35565d,#a3c5ca);--line:light-dark(#05262d33,#e2f6f733);--cool:light-dark(#1fa3b8,#38b9cc);--deep:light-dark(#0a5f7a,#157a99);--hot:light-dark(#d93a0b,#ff7a4d);--onhot:light-dark(#ffffff,#1c0700);--card:light-dark(#ffffff,#0b2a32);--steel:light-dark(#05262d,#9cc3c9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.4vw,38px)}
+p{margin:0}a{color:inherit;text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--pool)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:end}
+.ctl{display:grid;gap:18px}
+.pct{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pct .big{font-size:clamp(60px,9vw,96px);line-height:.9}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:linear-gradient(to right,var(--hot) var(--p,80%),var(--line) var(--p,80%))}
+input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:linear-gradient(to right,var(--hot) var(--p,80%),var(--line) var(--p,80%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-10px;border-radius:50%;background:var(--hot);border:4px solid var(--card)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--hot);border:4px solid var(--card)}
+.seg{border:0;padding:0;margin:0}
+.seg legend,.lab{font-weight:600;padding:0;margin-bottom:6px;display:block}
+.seg>div{display:flex;flex-wrap:wrap;gap:6px}
+button{font:600 16px/1.2 Barlow,Arial,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--pool)}
+.step{display:flex;align-items:center;gap:6px}.step output{min-width:6.2em;text-align:center;font-weight:600}
+.step button{width:44px;padding:0;font-size:22px}
+.pic svg{display:block;width:100%;height:auto}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.res .big{font-size:clamp(25px,3.6vw,42px)}
+.res span{color:var(--soft);font-size:15px;display:block;line-height:1.3;margin-top:3px}
+@media(max-width:760px){.hero .in{grid-template-columns:minmax(0,1fr)}.ctl{display:contents}.hero h1{order:-2}.pic{order:-1}}
+</style>
+<header class="band hero"><div class="in">
+  <div class="ctl">
+    <h1>So viel Wasser und Strom steckt im Claude-Abo</h1>
+    <div>
+      <div class="pct"><label for="pct" class="lab">Auslastung vom<br>Wochenlimit</label><output class="big num" id="pctOut" for="pct">80 %</output></div>
+      <input type="range" id="pct" min="0" max="100" step="1" value="80">
+      <div class="seg"><div id="pctBtns" role="group" aria-label="Auslastung schnell wählen"></div></div>
+    </div>
+    <div><span class="lab" id="mLab">Laufzeit</span><div class="step" role="group" aria-labelledby="mLab"><button id="mMinus" aria-label="Ein Monat weniger">−</button><output id="mOut" class="num">2 Monate</output><button id="mPlus" aria-label="Ein Monat mehr">+</button></div></div>
+    <fieldset class="seg"><legend>Abo</legend><div id="plan"></div></fieldset>
+  </div>
+  <div class="pic">
+    <svg id="tanks" role="img" aria-label=""></svg>
+    <div class="res" aria-live="polite">
+      <div><div class="big num" id="rW"></div><span>Wasser gesamt, ein Tank fasst 1.000 l</span></div>
+      <div><div class="big num" id="rS"></div><span>Strom</span></div>
+      <div><div class="big num" id="rC"></div><span>CO₂</span></div>
+    </div>
+  </div>
+</div></header>
+
+<style>
+.cost .in{display:grid;gap:24px}
+.top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px clamp(20px,4vw,56px);align-items:end}
+.cost button[aria-pressed=true]{color:var(--bg)}
+.bars{display:grid;gap:14px}
+.row{display:grid;grid-template-columns:minmax(0,13.5em) minmax(0,1fr) 6.2em;gap:4px 14px;align-items:center}
+.row b{font-weight:600}.row small{display:block;color:var(--soft);font-size:14px;line-height:1.3}
+.row i{display:block;height:30px;border-radius:0 6px 6px 0;min-width:2px;background:var(--c)}
+.row .v{text-align:right;font-weight:600}
+.row.sum{border-top:1.5px solid var(--ink);padding-top:14px}.row.sum .v,.row.paid .v{font:700 26px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+.note{color:var(--soft);max-width:68ch}
+.fld input{font:600 16px Barlow,Arial,sans-serif;width:8em;min-height:44px;padding:8px 12px;border:1.5px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink)}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr) auto}.row .t{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band cost"><div class="in">
+  <div class="top">
+    <h2 id="find"></h2>
+    <fieldset class="seg"><legend>Strompreis</legend><div id="tarif"></div></fieldset>
+  </div>
+  <div class="bars" id="bars"></div>
+  <p class="note">Kraftwerkswasser und CO₂ sind Vergleichswerte. Die stecken zum Teil schon im Strompreis und stehen beim Betreiber nicht extra auf der Rechnung. Chips, Gebäude, Personal und das Training der Modelle sind nirgends dabei.</p>
+  <div class="fld"><label class="lab" for="paid">Bezahlt pro Monat in €</label><input id="paid" type="text" inputmode="decimal" autocomplete="off"></div>
+</div></section>
+
+<style>
+.cmp{background:var(--deep);color:#fff}
+.cmp ul{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.cmp .big{font-size:clamp(34px,4.6vw,56px)}.cmp li span{display:block;margin-top:4px;max-width:24ch}
+.cmp button{border-color:#fff;color:#fff}
+.ex{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+@media(max-width:860px){.cmp ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band cmp"><div class="in">
+  <h2>Das entspricht ungefähr</h2>
+  <ul id="cmp"></ul>
+  <p style="margin-top:30px;font-weight:600">Beispiele zum Ausprobieren</p>
+  <div class="ex" id="ex"></div>
+</div></section>
+
+<style>
+.how .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px clamp(20px,4vw,56px)}
+.how dl{margin:14px 0 0;display:grid;gap:14px}.how dt{font-weight:600}.how dd{margin:2px 0 0;color:var(--soft)}.how dd a{color:var(--ink)}
+@media(max-width:760px){.how .in{grid-template-columns:minmax(0,1fr)}}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
+</style>
+<section class="band how"><div class="in">
+  <div>
+    <h2>Alles geschätzt, und zwar so</h2>
+    <p style="margin-top:12px">Anthropic veröffentlicht keine Verbrauchswerte. Die Rechnung überträgt deshalb Messwerte und Hochrechnungen von anderen. Mit der Annahme zum Strom pro Token siehst du, wie weit das Ergebnis schwanken kann.</p>
+    <fieldset class="seg" style="margin-top:18px"><legend>Strom pro Token</legend><div id="est"></div></fieldset>
+    <p class="note" style="margin-top:18px">Gilt für viel Programmieren mit Claude, wo derselbe Kontext immer wieder gelesen wird. Kurze Chats haben eine andere Token-Mischung.</p>
+    <button id="reset" style="margin-top:18px">Auf Standard zurücksetzen</button>
+  </div>
+  <dl id="src"></dl>
+</div></section>
+<footer class="band" style="padding-block:20px"><div class="in">Preisstand Dezember 2026. Privates Projekt von Hiaselabs, nicht von Anthropic. Die Seite lädt nichts von fremden Servern. Deine Einstellungen bleiben nur in deinem Browser.</div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+// ---- Annahmen (hier ändern, wenn es neue Zahlen gibt) ----
+const A={
+  tokensProMonat:2.6e9,        // voll genutztes Pro-Abo, Hochrechnung
+  kWhProToken:170/3.2e9,       // Hausfather: 170 kWh für 3,2 Mrd. Tokens
+  kuehlung:0.26/0.24,          // Liter je kWh, Google Gemini
+  kraftwerk:4.52,              // Liter je kWh, LBNL
+  co2:0.545,                   // kg je kWh, große US-Rechenzentren
+  wasserPreis:2.06,            // € je m³ Trinkwasser
+  co2Preis:84,                 // € je Tonne, EU-Emissionshandel
+  apiDollar:1300, kurs:1.1188  // API-Gegenwert Pro/Monat, $ je €
+};
+const PLAN={pro:{n:'Pro',x:1,p:21.42},max:{n:'Max',x:5,p:107.10},ultra:{n:'Ultra',x:10,p:214.20}};
+const TARIF={de:{n:'Industrie Deutschland',ct:17.2},us:{n:'Industrie USA',ct:8.0},haus:{n:'Haushalt Deutschland',ct:37}};
+const EST={lo:{n:'niedrig',f:60/150},mid:{n:'mittel',f:1},hi:{n:'hoch',f:290/150}};
+const STD={pct:80,months:2,plan:'pro',tarif:'de',est:'mid',paid:21.42};
+const EX=[['Pro, 2 Monate, 80 %',{}],['Gelegenheitsnutzer: Pro, 1 Monat, 20 %',{pct:20,months:1}],['Ein Jahr Pro am Anschlag',{pct:100,months:12}],['Ultra, 1 Monat, 90 %',{pct:90,months:1,plan:'ultra',paid:214.20}]];
+const KEY='ki-verbrauch';
+
+function rechne(s){
+  const tokens=A.tokensProMonat*PLAN[s.plan].x*s.months*s.pct/100;
+  const kwh=tokens*A.kWhProToken*EST[s.est].f, cool=kwh*A.kuehlung, plant=kwh*A.kraftwerk, co2=kwh*A.co2;
+  const eS=kwh*TARIF[s.tarif].ct/100, eK=cool/1000*A.wasserPreis, eP=plant/1000*A.wasserPreis, eC=co2/1000*A.co2Preis;
+  return {tokens,kwh,cool,plant,water:cool+plant,co2,eS,eK,eP,eC,sum:eS+eK+eP+eC,paid:s.paid*s.months,api:A.apiDollar/A.kurs*PLAN[s.plan].x*s.months*s.pct/100};
+}
+window.rechne=rechne;
+const f=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const r=n=>n<10?f(n,n%1?1:0):n<1000?f(Math.round(n)):f(+n.toPrecision(3));   // keine Scheingenauigkeit
+const eur=n=>n>=1000?f(n)+' €':f(n,2)+' €';
+
+const clean=o=>{const s={...STD,...(o||{})};
+  s.pct=Math.min(100,Math.max(0,Math.round(+s.pct)));if(!Number.isFinite(s.pct))s.pct=80;
+  s.months=Math.min(36,Math.max(1,Math.round(+s.months)||2));
+  if(!PLAN[s.plan])s.plan='pro';if(!TARIF[s.tarif])s.tarif='de';if(!EST[s.est])s.est='mid';
+  s.paid=Number.isFinite(+s.paid)&&+s.paid>=0?+s.paid:PLAN[s.plan].p;return s};
+let S=clean();
+
+const seg=(id,obj,key)=>{$(id).innerHTML=Object.entries(obj).map(([k,o])=>`<button type="button" data-k="${k}">${o.n}</button>`).join('');
+  $(id).onclick=e=>{const b=e.target.closest('button');if(b){set({[key]:b.dataset.k,...(key==='plan'?{paid:PLAN[b.dataset.k].p}:{})},key==='plan')}}};
+const mark=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===String(v)));
+
+function tanks(R){
+  const svg=$('tanks'),W=Math.max(280,svg.clientWidth||520),H=Math.round(Math.min(W*.62,innerWidth<760?185:360));
+  const n=Math.max(1,Math.ceil(R.water/1000-1e-9)),g=n>40?3:n>8?8:16;
+  // Raster suchen, in dem die Tanks am größten sind (Seitenverhältnis 1,2 : 1,1)
+  let c=1,w=0;for(let k=1;k<=n;k++){const rows=Math.ceil(n/k),x=Math.min((W-g*(k-1))/k,((H-g*(rows-1))/rows)*1.08);if(x>w){w=x;c=k}}
+  if(n===1)w=Math.min(w,W*.62);
+  const h=w/1.08,rows=Math.ceil(n/c),used=rows*h+g*(rows-1),big=w>90;let o='';
+  for(let i=0;i<n;i++){
+    const inRow=Math.min(n,c),x0=(W-(inRow*w+(inRow-1)*g))/2,x=x0+(i%c)*(w+g),y=H-used+Math.floor(i/c)*(h+g);
+    const pal=h*.11,m=w*.05,bx=x+m,bw=w-2*m,by=y+h*.08,bh=h-pal-h*.08,a=i*1000,b=a+1000;
+    const k=Math.max(0,Math.min(R.cool,b)-a)/1000,t=Math.max(0,Math.min(R.water,b)-a)/1000,yk=by+bh*(1-k),yt=by+bh*(1-t),id='c'+i;
+    o+=`<clipPath id="${id}"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${w*.05}"/></clipPath><g clip-path="url(#${id})"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="var(--card)" opacity=".62"/><rect x="${bx}" y="${yt}" width="${bw}" height="${by+bh-yt}" fill="var(--deep)"/><rect x="${bx}" y="${yk}" width="${bw}" height="${by+bh-yk}" fill="var(--cool)"/>${big&&t>0?`<rect x="${bx}" y="${yt}" width="${bw}" height="3" fill="#fff" opacity=".55"/>`:''}<rect x="${bx+bw*.8}" y="${by}" width="${bw*.2}" height="${bh}" fill="#000" opacity=".1"/></g>`;
+    const sw=Math.max(.8,w*.012);
+    if(big){for(let j=1;j<6;j++)o+=`<path d="M${bx+bw*j/6} ${by}V${by+bh}" stroke="var(--steel)" stroke-width="${sw*.7}" opacity=".45"/>`;
+      for(let j=1;j<4;j++)o+=`<path d="M${bx} ${by+bh*j/4}H${bx+bw}" stroke="var(--steel)" stroke-width="${sw*.7}" opacity=".45"/>`;
+      o+=`<rect x="${x+w*.4}" y="${y+h*.02}" width="${w*.2}" height="${h*.06}" rx="3" fill="var(--steel)"/>`}
+    o+=`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${w*.05}" fill="none" stroke="var(--steel)" stroke-width="${sw*1.6}"/>`;
+    o+=`<path d="M${x} ${y+h-pal+sw}H${x+w}V${y+h-pal*.55}H${x}Z" fill="var(--steel)"/>`+[0,.42,.84].map(q=>`<rect x="${x+w*q}" y="${y+h-pal*.6}" width="${w*.16}" height="${pal*.6}" fill="var(--steel)"/>`).join('');
+    if(w>150){const lb=(txt,yy)=>`<g><rect x="${bx+bw*.07}" y="${yy-17}" width="${txt.length*7.6+16}" height="24" rx="5" fill="var(--card)"/><text x="${bx+bw*.07+8}" y="${yy}" font-size="15" font-weight="600" fill="var(--ink)">${txt}</text></g>`;
+      if(i===0&&bh*k>30)o+=lb(r(R.cool)+' l Kühlung',by+bh-10);
+      if(i===0&&bh*(t-k)>30)o+=lb(r(R.plant)+' l Kraftwerk',yk-14);}
+  }
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.innerHTML=o;
+  svg.setAttribute('aria-label',`${n} Tanks zu je 1.000 Litern, gefüllt mit ${r(R.water)} Litern: ${r(R.cool)} Liter Kühlung, ${r(R.plant)} Liter im Kraftwerk`);
+}
+
+function draw(keepPaid){
+  const R=rechne(S),mon=S.months===1?'1 Monat':S.months+' Monate';
+  $('pct').value=S.pct;$('pct').style.setProperty('--p',S.pct+'%');$('pctOut').textContent=S.pct+' %';$('mOut').textContent=mon;
+  $('mMinus').disabled=S.months<=1;$('mPlus').disabled=S.months>=36;
+  mark('pctBtns',S.pct);mark('plan',S.plan);mark('tarif',S.tarif);mark('est',S.est);
+  $('rW').textContent=r(R.water)+' l';$('rS').textContent=r(R.kwh)+' kWh';$('rC').textContent=r(R.co2)+' kg';
+  if(!keepPaid)$('paid').value=f(S.paid,2);
+  const direkt=R.eS+R.eK;
+  $('find').textContent=S.pct===0?'Ohne Nutzung fällt kein Verbrauch an':`Strom und Kühlwasser kosten den Betreiber rund ${eur(direkt)}, bezahlt sind ${eur(R.paid)}`;
+  const max=Math.max(R.paid,R.sum,.01),ct=TARIF[S.tarif].ct;
+  $('bars').innerHTML=[
+    ['paid','Vom Kunden bezahlt',`${mon} ${PLAN[S.plan].n}, inkl. MwSt.`,R.paid,'--hot'],
+    ['','Strom',`${r(R.kwh)} kWh zu ${f(ct,1)} ct`,R.eS,'--ink'],
+    ['','Kühlwasser',`${r(R.cool)} l im Rechenzentrum`,R.eK,'--cool'],
+    ['','Wasser im Kraftwerk',`${r(R.plant)} l für den Strom`,R.eP,'--deep'],
+    ['','CO₂',`${r(R.co2)} kg zu ${A.co2Preis} € je Tonne`,R.eC,'--soft'],
+    ['sum','Alles zusammen','Strom, Wasser und CO₂',R.sum,'--ink']
+  ].map(([c,n,d,v,k])=>`<div class="row ${c}"><div><b>${n}</b><small class="num">${d}</small></div><div class="t"><i style="width:${v/max*100}%;--c:var(${k})"></i></div><div class="v num">${eur(v)}</div></div>`).join('');
+  $('cmp').innerHTML=[
+    [r(R.kwh/.18)+' km','mit dem E-Auto bei 18 kWh je 100 km'],
+    [r(R.water/150),'volle Badewannen zu 150 Litern'],
+    [f(R.kwh/3500*100,1)+' %','vom Jahresstrom eines Haushalts mit 3.500 kWh'],
+    [r(R.api)+' €','hätte dieselbe Nutzung zu API-Preisen gekostet']
+  ].map(([a,b])=>`<li><div class="big num">${a}</div><span>${b}</span></li>`).join('');
+  tanks(R);
+}
+function set(o,resetPaid,keepPaid){S=clean({...S,...o});draw(keepPaid);try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}self.claude?.hot?.snapshot?.(()=>S)}
+
+$('pctBtns').innerHTML=[20,50,80,100].map(p=>`<button type="button" data-k="${p}">${p} %</button>`).join('');
+$('pctBtns').onclick=e=>{const b=e.target.closest('button');if(b)set({pct:+b.dataset.k})};
+seg('plan',PLAN,'plan');seg('tarif',TARIF,'tarif');seg('est',EST,'est');
+$('pct').oninput=e=>set({pct:+e.target.value});
+$('mMinus').onclick=()=>set({months:S.months-1});$('mPlus').onclick=()=>set({months:S.months+1});
+$('paid').oninput=e=>{let t=e.target.value.trim();t=t.includes(',')?t.replace(/\./g,'').replace(',','.'):t;const v=parseFloat(t);if(v>=0)set({paid:v},0,true)};
+$('paid').onblur=()=>draw();
+$('reset').onclick=()=>set({...STD});
+$('ex').innerHTML=EX.map((e,i)=>`<button type="button" data-i="${i}">${e[0]}</button>`).join('');
+$('ex').onclick=e=>{const b=e.target.closest('button');if(b){set({...STD,tarif:S.tarif,...EX[+b.dataset.i][1]});scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
+$('src').innerHTML=[
+  ['Tokens: 2,6 Mrd. im Monat bei vollem Pro-Limit','Hochrechnung aus einem gemessenen Wochenlimit. Max rechnet mit 5-facher, Ultra mit 10-facher Menge.','https://levelup.gitconnected.com/how-long-can-anthropic-sell-1-300-of-tokens-for-20-3e35451048a2','Level Up Coding'],
+  ['Strom: 170 kWh für 3,2 Mrd. Tokens','Eigene Messreihe des Klimaforschers Zeke Hausfather. Seine Spanne reicht von 60 bis 290 Wh je Eingabe, die Mitte liegt bei 150.','https://the-decoder.com/ai-agents-use-roughly-600-times-more-energy-than-a-simple-chat-prompt/','The Decoder'],
+  ['Kühlwasser: rund 1,1 Liter je kWh','Aus den Werten, die Google für eine Gemini-Anfrage nennt (0,26 ml und 0,24 Wh).','https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference','Google Cloud'],
+  ['Kraftwerkswasser: 4,52 Liter je kWh','US-Durchschnitt für die Stromerzeugung.','https://www.techtarget.com/it-infrastructure/news/366650693/A-shadow-water-problem-AIs-power-demand-shifts-consumption-upstream','TechTarget über LBNL'],
+  ['CO₂: 545 g je kWh','Mittel großer US-Rechenzentren, bewertet mit 84 € je Tonne im EU-Emissionshandel.','https://arxiv.org/html/2606.05420','arXiv'],
+  ['Strompreis','Deutschland: 17,2 ct für kleine bis mittlere Industrie, 37 ct für Haushalte (BDEW). USA: 8,9 US-Cent für Industrie (EIA), umgerechnet rund 8 ct.','https://www.bdew.de/service/daten-und-grafiken/bdew-strompreisanalyse/','BDEW'],
+  ['Wasserpreis: 2,06 € je m³','Bundesschnitt für Trinkwasser ohne Grundgebühr und Abwasser. Ein eigener Industriepreis war nicht zu finden, der Posten ist aber klein.','https://www.monsterdealz.de/magazin/wasserpreise-2027','Destatis-Wert bei MonsterDealz'],
+  ['Abopreise','Pro 21,42 € und Max 107,10 € inkl. MwSt. Ultra ist aus 180 € netto gerechnet. Bei Kauf über den App Store kann es abweichen, dann oben eintragen.','https://www.gradually.ai/claude-preise/','gradually.ai']
+].map(([t,d,u,n])=>`<div><dt>${t}</dt><dd>${d} <a href="${u}" target="_blank" rel="noopener">${n}</a></dd></div>`).join('');
+
+let saved;try{saved=JSON.parse(localStorage.getItem(KEY))}catch{}
+const start=d=>{S=clean(d&&d.plan?d:saved);draw()};
+start();
+self.claude?.hot?.ready?.(start);
+let lw=0;const ro=new ResizeObserver(()=>{const w=$('tanks').clientWidth;if(w!==lw){lw=w;tanks(rechne(S))}});ro.observe($('tanks'));
+}
+</script>
+</body>
+</html>
