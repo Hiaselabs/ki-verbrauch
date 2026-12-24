@@ -2,7 +2,7 @@
 
 # KI-Verbrauch
 
-Rechner, der schätzt, wie viel Strom, Wasser und CO₂ in einem Claude-Abo stecken und was das zu Industriepreisen kostet.
+Rechner, der schätzt, wie viel Strom, Wasser und CO₂ in einem Claude-Abo stecken und was das samt Chips und Rechenzentrum zu Industriepreisen kostet.
 
 **Zur Seite:** https://hiaselabs.github.io/ki-verbrauch/
 
@@ -11,6 +11,7 @@ Rechner, der schätzt, wie viel Strom, Wasser und CO₂ in einem Claude-Abo stec
 - Auslastung vom Wochenlimit in Prozent (Standard 80 %)
 - Laufzeit in Monaten und Abo (Pro, Max, Ultra)
 - Strompreis: Industrie Deutschland (Standard), Industrie USA, Haushalt Deutschland
+- Lebensdauer der Chips: 3, 5 (Standard) oder 7 Jahre
 - Strom pro Token: niedrig, mittel, hoch
 - den bezahlten Preis pro Monat
 
@@ -23,6 +24,7 @@ Rechner, der schätzt, wie viel Strom, Wasser und CO₂ in einem Claude-Abo stec
 | Kühlwasser | rund 1,1 Liter je kWh |
 | Wasser im Kraftwerk | 4,52 Liter je kWh |
 | CO₂ | 545 g je kWh, 84 € je Tonne |
+| Chips und Rechenzentrum | rund 1 € je kWh, Modell von Epoch AI für 1 GW |
 | Strompreis | 17,2 ct je kWh (Industrie Deutschland) |
 | Wasserpreis | 2,06 € je m³ |
 

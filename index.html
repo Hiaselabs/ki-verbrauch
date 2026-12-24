@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KI-Verbrauch</title>
-<meta name="claude:search" content="Rechner für den geschätzten Strom-, Wasser- und CO₂-Verbrauch eines Claude-Abos. Man stellt Auslastung in Prozent, Monate, Abo und Strompreis ein und sieht gefüllte 1.000-Liter-Wassertanks und die Kosten zu Industriepreisen. Türkise Seite mit Tank-Zeichnung. Auch: KI-Wasserrechner, Stromrechner, Token-Footprint.">
-<meta name="description" content="Wie viel Strom, Wasser und CO₂ steckt in einem Claude-Abo? Interaktiver Rechner mit Industriepreisen.">
+<meta name="claude:search" content="Rechner für den geschätzten Strom-, Wasser- und CO₂-Verbrauch eines Claude-Abos. Man stellt Auslastung in Prozent, Monate, Abo und Strompreis ein und sieht gefüllte 1.000-Liter-Wassertanks und die Kosten für Strom, Wasser, Chips und Rechenzentrum im Vergleich zum Abopreis. Türkise Seite mit Tank-Zeichnung. Auch: KI-Wasserrechner, Stromrechner, Token-Footprint.">
+<meta name="description" content="Wie viel Strom, Wasser und CO₂ steckt in einem Claude-Abo? Und was kosten Chips und Rechenzentrum? Interaktiver Rechner mit Industriepreisen.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
 @font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
@@ -81,6 +81,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--pool)}
 .row i{display:block;height:30px;border-radius:0 6px 6px 0;min-width:2px;background:var(--c)}
 .row .v{text-align:right;font-weight:600}
 .row.sum{border-top:1.5px solid var(--ink);padding-top:14px}.row.sum .v,.row.paid .v{font:700 26px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+.bars h3{margin:10px 0 -4px;font-size:18px;line-height:1.2}
 .note{color:var(--soft);max-width:68ch}
 .fld input{font:600 16px Barlow,Arial,sans-serif;width:8em;min-height:44px;padding:8px 12px;border:1.5px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink)}
 @media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr) auto}.row .t{grid-column:1/-1;grid-row:2}}
@@ -88,10 +89,11 @@ button[aria-pressed=true]{background:var(--ink);color:var(--pool)}
 <section class="band cost"><div class="in">
   <div class="top">
     <h2 id="find"></h2>
-    <fieldset class="seg"><legend>Strompreis</legend><div id="tarif"></div></fieldset>
+    <div style="display:grid;gap:16px"><fieldset class="seg"><legend>Chips halten</legend><div id="leben"></div></fieldset>
+    <fieldset class="seg"><legend>Strompreis</legend><div id="tarif"></div></fieldset></div>
   </div>
   <div class="bars" id="bars"></div>
-  <p class="note">Kraftwerkswasser und CO₂ sind Vergleichswerte. Die stecken zum Teil schon im Strompreis und stehen beim Betreiber nicht extra auf der Rechnung. Chips, Gebäude, Personal und das Training der Modelle sind nirgends dabei.</p>
+  <p class="note">Kraftwerkswasser und CO₂ sind Vergleichswerte. Die stecken zum Teil schon im Strompreis und stehen beim Betreiber nicht extra auf der Rechnung. Training der Modelle, Forschung und die Firma dahinter sind nirgends dabei. Welche Chips Anthropic wirklich nutzt und was sie kosten, ist nicht öffentlich.</p>
   <div class="fld"><label class="lab" for="paid">Bezahlt pro Monat in €</label><input id="paid" type="text" inputmode="decimal" autocomplete="off"></div>
 </div></section>
 
@@ -140,12 +142,17 @@ const A={
   co2:0.545,                   // kg je kWh, große US-Rechenzentren
   wasserPreis:2.06,            // € je m³ Trinkwasser
   co2Preis:84,                 // € je Tonne, EU-Emissionshandel
-  apiDollar:1300, kurs:1.1188  // API-Gegenwert Pro/Monat, $ je €
+  apiDollar:1300, kurs:1.1188, // API-Gegenwert Pro/Monat, $ je €
+  // Rechenzentrum mit 1 GW nach Epoch AI, Beträge in Mrd. $
+  gwServer:21.2, gwNetz:4.9,   // einmalig, wird über die Chip-Lebensdauer verteilt
+  gwBau:1.387, gwBetrieb:0.342,// je Jahr: Gebäude/Stromtechnik/Kühlung, Wartung/Personal/Steuern/Grund
+  zins:0.06, gwKWh:7.12        // Kapitalkosten, Mrd. kWh je Jahr (71 % Auslastung, PUE 1,14)
 };
 const PLAN={pro:{n:'Pro',x:1,p:21.42},max:{n:'Max',x:5,p:107.10},ultra:{n:'Ultra',x:10,p:214.20}};
 const TARIF={de:{n:'Industrie Deutschland',ct:17.2},us:{n:'Industrie USA',ct:8.0},haus:{n:'Haushalt Deutschland',ct:37}};
 const EST={lo:{n:'niedrig',f:60/150},mid:{n:'mittel',f:1},hi:{n:'hoch',f:290/150}};
-const STD={pct:80,months:2,plan:'pro',tarif:'de',est:'mid',paid:21.42};
+const LEBEN={3:{n:'3 Jahre'},5:{n:'5 Jahre'},7:{n:'7 Jahre'}};
+const STD={pct:80,months:2,plan:'pro',tarif:'de',est:'mid',leben:'5',paid:21.42};
 const EX=[['Pro, 2 Monate, 80 %',{}],['Gelegenheitsnutzer: Pro, 1 Monat, 20 %',{pct:20,months:1}],['Ein Jahr Pro am Anschlag',{pct:100,months:12}],['Ultra, 1 Monat, 90 %',{pct:90,months:1,plan:'ultra',paid:214.20}]];
 const KEY='ki-verbrauch';
 
@@ -153,7 +160,9 @@ function rechne(s){
   const tokens=A.tokensProMonat*PLAN[s.plan].x*s.months*s.pct/100;
   const kwh=tokens*A.kWhProToken*EST[s.est].f, cool=kwh*A.kuehlung, plant=kwh*A.kraftwerk, co2=kwh*A.co2;
   const eS=kwh*TARIF[s.tarif].ct/100, eK=cool/1000*A.wasserPreis, eP=plant/1000*A.wasserPreis, eC=co2/1000*A.co2Preis;
-  return {tokens,kwh,cool,plant,water:cool+plant,co2,eS,eK,eP,eC,sum:eS+eK+eP+eC,paid:s.paid*s.months,api:A.apiDollar/A.kurs*PLAN[s.plan].x*s.months*s.pct/100};
+  const rate=A.zins/(1-Math.pow(1+A.zins,-s.leben)), jeKWh=mrd=>kwh*mrd/A.gwKWh/A.kurs;   // Annuität, dann € je kWh
+  const hS=jeKWh(A.gwServer*rate), hN=jeKWh(A.gwNetz*rate), hB=jeKWh(A.gwBau), hO=jeKWh(A.gwBetrieb), betrieb=hS+hN+hB+hO+eS+eK;
+  return {tokens,kwh,cool,plant,water:cool+plant,co2,eS,eK,eP,eC,hS,hN,hB,hO,betrieb,sum:betrieb+eP+eC,paid:s.paid*s.months,api:A.apiDollar/A.kurs*PLAN[s.plan].x*s.months*s.pct/100};
 }
 window.rechne=rechne;
 const f=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -163,7 +172,7 @@ const eur=n=>n>=1000?f(n)+' €':f(n,2)+' €';
 const clean=o=>{const s={...STD,...(o||{})};
   s.pct=Math.min(100,Math.max(0,Math.round(+s.pct)));if(!Number.isFinite(s.pct))s.pct=80;
   s.months=Math.min(36,Math.max(1,Math.round(+s.months)||2));
-  if(!PLAN[s.plan])s.plan='pro';if(!TARIF[s.tarif])s.tarif='de';if(!EST[s.est])s.est='mid';
+  if(!PLAN[s.plan])s.plan='pro';if(!TARIF[s.tarif])s.tarif='de';if(!EST[s.est])s.est='mid';if(!LEBEN[s.leben])s.leben='5';
   s.paid=Number.isFinite(+s.paid)&&+s.paid>=0?+s.paid:PLAN[s.plan].p;return s};
 let S=clean();
 
@@ -201,20 +210,27 @@ function draw(keepPaid){
   const R=rechne(S),mon=S.months===1?'1 Monat':S.months+' Monate';
   $('pct').value=S.pct;$('pct').style.setProperty('--p',S.pct+'%');$('pctOut').textContent=S.pct+' %';$('mOut').textContent=mon;
   $('mMinus').disabled=S.months<=1;$('mPlus').disabled=S.months>=36;
-  mark('pctBtns',S.pct);mark('plan',S.plan);mark('tarif',S.tarif);mark('est',S.est);
+  mark('pctBtns',S.pct);mark('plan',S.plan);mark('tarif',S.tarif);mark('est',S.est);mark('leben',S.leben);
   $('rW').textContent=r(R.water)+' l';$('rS').textContent=r(R.kwh)+' kWh';$('rC').textContent=r(R.co2)+' kg';
   if(!keepPaid)$('paid').value=f(S.paid,2);
-  const direkt=R.eS+R.eK;
-  $('find').textContent=S.pct===0?'Ohne Nutzung fällt kein Verbrauch an':`Strom und Kühlwasser kosten den Betreiber rund ${eur(direkt)}, bezahlt sind ${eur(R.paid)}`;
+  $('find').textContent=S.pct===0?'Ohne Nutzung fällt kein Verbrauch an':`Mit Chips und Rechenzentrum kostet das den Betreiber rund ${f(R.betrieb)} €, bezahlt sind ${eur(R.paid)}`;
   const max=Math.max(R.paid,R.sum,.01),ct=TARIF[S.tarif].ct;
   $('bars').innerHTML=[
     ['paid','Vom Kunden bezahlt',`${mon} ${PLAN[S.plan].n}, inkl. MwSt.`,R.paid,'--hot'],
-    ['','Strom',`${r(R.kwh)} kWh zu ${f(ct,1)} ct`,R.eS,'--ink'],
+    ['h','Rechenleistung'],
+    ['','Chips und Server',`auf ${S.leben} Jahre verteilt`,R.hS,'--ink'],
+    ['','Netzwerk','verbindet die Server',R.hN,'--ink'],
+    ['','Gebäude und Technik','Bau, Stromversorgung, Kühlanlagen',R.hB,'--ink'],
+    ['','Laufender Betrieb','Wartung, Personal, Steuern, Grund',R.hO,'--ink'],
+    ['h','Strom und Kühlung'],
+    ['','Strom',`${r(R.kwh)} kWh zu ${f(ct,1)} ct`,R.eS,'--deep'],
     ['','Kühlwasser',`${r(R.cool)} l im Rechenzentrum`,R.eK,'--cool'],
+    ['sum','Kosten beim Betreiber','Rechenleistung, Strom, Kühlwasser',R.betrieb,'--ink'],
+    ['h','Umwelt als Vergleichswert'],
     ['','Wasser im Kraftwerk',`${r(R.plant)} l für den Strom`,R.eP,'--deep'],
     ['','CO₂',`${r(R.co2)} kg zu ${A.co2Preis} € je Tonne`,R.eC,'--soft'],
-    ['sum','Alles zusammen','Strom, Wasser und CO₂',R.sum,'--ink']
-  ].map(([c,n,d,v,k])=>`<div class="row ${c}"><div><b>${n}</b><small class="num">${d}</small></div><div class="t"><i style="width:${v/max*100}%;--c:var(${k})"></i></div><div class="v num">${eur(v)}</div></div>`).join('');
+    ['sum','Alles zusammen','Betreiber und Umwelt',R.sum,'--ink']
+  ].map(([c,n,d,v,k])=>c==='h'?`<h3>${n}</h3>`:`<div class="row ${c}"><div><b>${n}</b><small class="num">${d}</small></div><div class="t"><i style="width:${v/max*100}%;--c:var(${k})"></i></div><div class="v num">${eur(v)}</div></div>`).join('');
   $('cmp').innerHTML=[
     [r(R.kwh/.18)+' km','mit dem E-Auto bei 18 kWh je 100 km'],
     [r(R.water/150),'volle Badewannen zu 150 Litern'],
@@ -227,20 +243,21 @@ function set(o,resetPaid,keepPaid){S=clean({...S,...o});draw(keepPaid);try{local
 
 $('pctBtns').innerHTML=[20,50,80,100].map(p=>`<button type="button" data-k="${p}">${p} %</button>`).join('');
 $('pctBtns').onclick=e=>{const b=e.target.closest('button');if(b)set({pct:+b.dataset.k})};
-seg('plan',PLAN,'plan');seg('tarif',TARIF,'tarif');seg('est',EST,'est');
+seg('plan',PLAN,'plan');seg('tarif',TARIF,'tarif');seg('est',EST,'est');seg('leben',LEBEN,'leben');
 $('pct').oninput=e=>set({pct:+e.target.value});
 $('mMinus').onclick=()=>set({months:S.months-1});$('mPlus').onclick=()=>set({months:S.months+1});
 $('paid').oninput=e=>{let t=e.target.value.trim();t=t.includes(',')?t.replace(/\./g,'').replace(',','.'):t;const v=parseFloat(t);if(v>=0)set({paid:v},0,true)};
 $('paid').onblur=()=>draw();
 $('reset').onclick=()=>set({...STD});
 $('ex').innerHTML=EX.map((e,i)=>`<button type="button" data-i="${i}">${e[0]}</button>`).join('');
-$('ex').onclick=e=>{const b=e.target.closest('button');if(b){set({...STD,tarif:S.tarif,...EX[+b.dataset.i][1]});scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
+$('ex').onclick=e=>{const b=e.target.closest('button');if(b){set({...STD,tarif:S.tarif,leben:S.leben,...EX[+b.dataset.i][1]});scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
 $('src').innerHTML=[
   ['Tokens: 2,6 Mrd. im Monat bei vollem Pro-Limit','Hochrechnung aus einem gemessenen Wochenlimit. Max rechnet mit 5-facher, Ultra mit 10-facher Menge.','https://levelup.gitconnected.com/how-long-can-anthropic-sell-1-300-of-tokens-for-20-3e35451048a2','Level Up Coding'],
   ['Strom: 170 kWh für 3,2 Mrd. Tokens','Eigene Messreihe des Klimaforschers Zeke Hausfather. Seine Spanne reicht von 60 bis 290 Wh je Eingabe, die Mitte liegt bei 150.','https://the-decoder.com/ai-agents-use-roughly-600-times-more-energy-than-a-simple-chat-prompt/','The Decoder'],
   ['Kühlwasser: rund 1,1 Liter je kWh','Aus den Werten, die Google für eine Gemini-Anfrage nennt (0,26 ml und 0,24 Wh).','https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference','Google Cloud'],
   ['Kraftwerkswasser: 4,52 Liter je kWh','US-Durchschnitt für die Stromerzeugung.','https://www.techtarget.com/it-infrastructure/news/366650693/A-shadow-water-problem-AIs-power-demand-shifts-consumption-upstream','TechTarget über LBNL'],
   ['CO₂: 545 g je kWh','Mittel großer US-Rechenzentren, bewertet mit 84 € je Tonne im EU-Emissionshandel.','https://arxiv.org/html/2606.05420','arXiv'],
+  ['Rechenleistung: rund 1 € je kWh','Modell von Epoch AI für ein Rechenzentrum mit 1 GW: 21,2 Mrd. $ für Server, 4,9 Mrd. $ fürs Netzwerk, 1,39 Mrd. $ im Jahr für Gebäude und Technik. Geteilt durch rund 7,1 Mrd. kWh im Jahr. Chips sind mit 5 Jahren Lebensdauer und 6 % Kapitalkosten gerechnet.','https://epoch.ai/data-insights/ai-datacenter-cost-breakdown','Epoch AI'],
   ['Strompreis','Deutschland: 17,2 ct für kleine bis mittlere Industrie, 37 ct für Haushalte (BDEW). USA: 8,9 US-Cent für Industrie (EIA), umgerechnet rund 8 ct.','https://www.bdew.de/service/daten-und-grafiken/bdew-strompreisanalyse/','BDEW'],
   ['Wasserpreis: 2,06 € je m³','Bundesschnitt für Trinkwasser ohne Grundgebühr und Abwasser. Ein eigener Industriepreis war nicht zu finden, der Posten ist aber klein.','https://www.monsterdealz.de/magazin/wasserpreise-2027','Destatis-Wert bei MonsterDealz'],
   ['Abopreise','Pro 21,42 € und Max 107,10 € inkl. MwSt. Ultra ist aus 180 € netto gerechnet. Bei Kauf über den App Store kann es abweichen, dann oben eintragen.','https://www.gradually.ai/claude-preise/','gradually.ai']
